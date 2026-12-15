@@ -3506,16 +3506,21 @@ function go(h,tx,ty,dist,sp,dt){const g=navGrid();
   h.pt=(h.pt||0)+dt;
   if(h.path&&h.pi<h.path.length){const w=h.path[h.pi];if(moveTo(h,w.x,w.y,7,sp,dt)){h.pi++;h.pt=0}return false}
   return moveTo(h,tx,ty,dist,sp,dt)}
+function cartNeed(){const e=EV.cur;if(!e||e.k!=='cart')return null;let held=0;for(const q of helpers)if(q.type==='carry')for(const x of q.stack)if(x===e.it)held++;return{it:e.it,left:e.qty-e.have-held}}
 function updHelper(h,dt){
   h.t+=dt;h.swing=Math.max(0,h.swing-dt*4);h.act=(h.act||0)-dt;
   if(h.type==='carry'){
     const hc=10+4*S.lv.carryUp,sp=120*(1+.15*S.lv.carryUp),isl=h.id==='carry3',idle=isl?{x:1760,y:520}:{x:1120,y:790};
+    const need=cartNeed();
     if(h.st==='seek'){
+      if(need&&h.src&&h.src.ot!==need.it&&h.stack.includes(need.it))h.src=null;
+      if(need&&(!h.src||h.src.ot!==need.it)){const ns=Object.keys(ST).filter(k=>S.done[k]&&ST[k].ot===need.it&&ST[k].oq>0).map(k=>ST[k])[0];if(ns)h.src=ns}
       if(!h.src||!h.src.oq){h.src=(isl?['smelt']:['saw','cut']).filter(k=>S.done[k]).map(k=>ST[k]).filter(s=>s.oq>0).sort((a,b)=>b.oq-a.oq)[0]||null}
-      const src=h.src;
-      if(h.stack.length>=hc||(h.stack.length&&!src)){h.st='deliver';h.src=null}
-      else if(src){const c=zc(src.out);if(go(h,c.x,c.y,10,sp,dt)&&h.act<=0){h.act=.1/(1+.15*S.lv.carryUp);src.oq--;h.stack.push(src.ot);fly(src.ot,c,h)}}
+      const src=h.src,full=h.stack.length>=hc||(need&&src&&src.ot===need.it&&need.left<=0&&h.stack.includes(need.it));
+      if(full||(h.stack.length&&!src)){h.st='deliver';h.src=null}
+      else if(src){const c=zc(src.out);if(go(h,c.x,c.y,10,sp,dt)&&h.act<=0){h.act=.1/(1+.15*S.lv.carryUp);src.oq--;h.stack.push(src.ot);fly(src.ot,c,h);if(need&&src.ot===need.it)need.left--}}
       else go(h,idle.x,idle.y,6,sp,dt)}
+    else if(EV.cur&&EV.cur.k==='cart'&&h.stack.includes(EV.cur.it)){const e=EV.cur,c=zc(CARTZ);if(go(h,c.x,c.y,12,sp,dt)&&h.act<=0){h.act=.08;const it=take(h.stack,e.it);if(it){e.have++;fly(it,top(h),c);snd('pick');if(e.have>=e.qty)endEvent(true)}}}
     else{const c=zc(MARKET.z);if(go(h,c.x,c.y,10,sp,dt)&&h.act<=0){h.act=.08;if(!h.stack.length){h.st='seek';return}if(S.shelf.length<shelfCap())shelve(take(h.stack),top(h))}}
     return}
   const[res,item,sk]=HCFG[h.type],st=ST[sk],stDone=S.done[sk],hc=6+2*S.lv.crew;
